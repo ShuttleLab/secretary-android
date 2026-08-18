@@ -1,0 +1,96 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'org.jetbrains.kotlin.plugin.serialization'
+    id 'com.google.gms.google-services'
+}
+
+android {
+    namespace 'org.shuttlelab.secretary'
+    compileSdk 36
+
+    // 版本号由 CI 从 git tag 注入（见 .github/workflows/release.yml）；
+    // 本地 / debug 构建没有这两个环境变量时，回退到占位版本，保证能编译
+    def ciVersionName = System.getenv("VERSION_NAME")
+    def ciVersionCode = System.getenv("VERSION_CODE")
+
+    defaultConfig {
+        applicationId "org.shuttlelab.secretary"
+        minSdk 26
+        targetSdk 36
+        versionCode ciVersionCode ? ciVersionCode.toInteger() : 1
+        versionName ciVersionName ?: "0.0.0-dev"
+    }
+
+    // 发布签名：CI 通过环境变量注入；本地/无密钥时回退到 debug 签名，保证 assembleRelease 不报错
+    def keystoreFile = System.getenv("KEYSTORE_FILE")
+    signingConfigs {
+        release {
+            if (keystoreFile != null) {
+                storeFile file(keystoreFile)
+                storePassword System.getenv("KEYSTORE_PASSWORD")
+                keyAlias System.getenv("KEY_ALIAS")
+                keyPassword System.getenv("KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            signingConfig keystoreFile != null ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions {
+        jvmTarget = '17'
+    }
+    buildFeatures {
+        compose true
+        buildConfig = true   // BuildConfig.VERSION_NAME for the About page
+    }
+}
+
+dependencies {
+    // Compose M3
+    implementation platform('androidx.compose:compose-bom:2025.06.01')
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.7'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7'
+
+    // 网络 / 序列化：REST API 客户端
+    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
+    implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0'
+
+    // 推送：FCM（后台收到提醒，即使 App 被杀也能弹通知）
+    implementation 'com.google.firebase:firebase-messaging:25.1.1'
+
+    // play-services 的 POM 把 androidx.fragment 钉在 1.1.0(它们编译时写死的依赖),
+    // 而 registerForActivityResult 要求 fragment ≥ 1.3.0 —— lintVitalRelease 直接报错。
+    // 我们不直接用 fragment,这行只是把解析版本顶上去让 lint 通过。
+    // EN: play-services POMs pin androidx.fragment to 1.1.0, below the 1.3.0 that
+    // registerForActivityResult requires — lintVitalRelease fails otherwise. We do
+    // not use fragments ourselves; this merely raises the resolved version.
+    implementation 'androidx.fragment:fragment:1.8.9'
+
+    // 兜底对账：周期性重连/重拉任务（与 SMSForwarder 同款）
+    implementation 'androidx.work:work-runtime-ktx:2.9.1'
+
+    implementation 'androidx.core:core-ktx:1.15.0'
+
+    // 单元测试:只覆盖不碰 Android framework 的纯逻辑(cron 星期解析、时间换算、
+    // 去重键),这些正是最容易算错又最不容易在设备上发现的部分。
+    // EN: unit tests cover the pure logic that never touches the Android
+    // framework (cron weekday parsing, time conversion, dedup keys) — the parts
+    // most easily got wrong and least likely to be caught by hand on a device.
+    testImplementation 'junit:junit:4.13.2'
+}

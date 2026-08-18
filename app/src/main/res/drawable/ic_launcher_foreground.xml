@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标前景:一个圆环 + 内部粗圆头对勾。
+
+  上一版的问题:它把一段带箭头的弧线和一个独立的对勾**叠在同一块空间里**画,两个不
+  相干的形状互相压着,在 48dp 桌面尺寸下糊成一团。规则是"一个图标只说一件事,并且说
+  清楚"。
+
+  安全区:108x108 画布上,只有中心**直径 66dp**(半径 33)的圆保证不被任何厂商遮罩
+  裁掉。这里圆环外沿在半径 31,对勾最远端加上半笔宽约 20.6,都在安全区内 —— 换成圆形、
+  方圆、水滴任何遮罩都不会切到内容。
+
+  比例是渲染出来逐个比过的,不是估的:环与勾的间距各方向大致均等,勾不贴环(贴上去在
+  小尺寸下会并成一块)。用描边而非填充路径,笔重只有两个数字可调,单色版(monochrome)
+  也直接成立。
+
+  EN: adaptive-icon foreground — a ring with a bold round-capped tick inside. The
+  previous version drew an arrow-tipped arc and a separate tick stacked in the same
+  space; two unrelated shapes competing turn to mush at the 48dp launcher size. One
+  icon, one idea. Safe zone: only the centre 66dp circle (radius 33) of the 108x108
+  canvas survives every OEM mask — the ring's outer edge sits at radius 31 and the
+  tick's furthest reach at ~20.6, so no mask shape can clip the mark. The
+  proportions were chosen by rendering and comparing candidates, not estimated: the
+  gaps between ring and tick are near-even and the tick deliberately doesn't touch
+  the ring, which at small sizes would merge them into one blob. Strokes rather than
+  filled paths keep the weight to two adjustable numbers and work as monochrome.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 圆环:半径 28,笔宽 6 → 外沿 31,在半径 33 的安全区内。 -->
+    <path
+        android:pathData="M54,26a28,28 0 1 0 0,56a28,28 0 1 0 0,-56z"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="6"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000" />
+
+    <!-- 对勾:圆头圆角,短臂:长臂 ≈ 1:1.8,小尺寸下折角最清楚。 -->
+    <path
+        android:pathData="M40,54.5l9.5,9.5 17,-19.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="8.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>

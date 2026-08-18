@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Compose 应用:配色完全由 Compose 侧定义(ui/theme/Theme.kt),这里只负责**冷启动那一瞬间**
+      系统画出的窗口背景 —— Activity 起来之前 Compose 还没有任何机会上色。
+
+      背景以前写死 #FDFBF7(奶油白),深色主题下于是每次启动都先闪一下亮色。现在改成引用
+      @color/launch_background,并在 values-night 里给出深色值,由系统按夜间模式选择。
+
+      两件事说明白:
+        1. 这只跟随**系统**夜间模式,跟不了 App 内"强制深色/强制浅色"的偏好 —— 那个偏好存在
+           SharedPreferences 里,而窗口背景在我们的代码跑起来之前就已经画出去了。系统深色 +
+           App 强制浅色的组合仍会闪一下,那是无法消除的,只能让最常见的情形(两者一致)不闪。
+        2. 状态栏图标的明暗**不在这里设**。这个主题是固定 Light 的,`windowLightStatusBar`
+           默认 false(= 白色图标);而 App 的深浅由运行时偏好决定,XML 猜不到。所以图标外观
+           交给 Theme.kt 在运行时按实际主题设置,见那里的说明。
+
+      EN: colours live entirely in Compose (ui/theme/Theme.kt); this theme only supplies the
+      window background the system paints during cold start, before the activity — and
+      therefore Compose — has any chance to colour anything. It used to hard-code #FDFBF7, so
+      dark mode flashed light on every launch. It now references @color/launch_background with
+      a dark value in values-night.
+
+      Two caveats: (1) this follows the SYSTEM night mode only, not the app's forced
+      light/dark preference, which lives in SharedPreferences and is unreadable before our code
+      runs; system-dark + app-forced-light still flashes, which cannot be avoided, only kept to
+      the uncommon case. (2) Status-bar icon appearance is NOT set here: this theme is fixed
+      Light and windowLightStatusBar defaults to false (white icons), while the app's lightness
+      is a runtime preference the XML cannot know. Theme.kt sets it at runtime instead.
+    -->
+    <style name="Theme.Secretary" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/launch_background</item>
+    </style>
+</resources>

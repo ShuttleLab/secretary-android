@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- 开机后重挂闹钟(系统重启会清空 AlarmManager 排程) -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 电池优化豁免:精确闹钟权限只解决"能否在准确时刻排程",这一条解决"到点时进程
+         是否被允许运行"。两者是不同机制,实测缺了它 ROM 会冻结应用、闹钟随之不触发。
+         EN: battery-optimisation exemption. The exact-alarm permission governs
+         whether we may schedule at a precise time; this governs whether the process
+         is allowed to RUN when it fires. Different mechanisms — measured: without it
+         the ROM freezes the app and the alarms stop arriving. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- 前台服务权限(FOREGROUND_SERVICE / _SPECIAL_USE)与 WAKE_LOCK 已移除:
+         那个常驻保活服务已删除,见 push/Upkeep.kt 的说明。 -->
+
+    <!-- 精确闹钟:提醒的主通道是本地 AlarmManager(离线/无 GMS/FCM 故障时唯一能
+         准点响的路径),必须是精确闹钟,不精确的会被系统推迟几分钟到几小时。
+         USE_EXACT_ALARM(33+)面向"核心功能就是闹钟/日历"的应用,无需用户授权;
+         SCHEDULE_EXACT_ALARM 供 31/32 使用,可被用户撤销,撤销后代码退回不精确闹钟。
+         注意:上架 Google Play 时 USE_EXACT_ALARM 需要在后台说明用途(提醒类应用符合)。
+         EN: exact alarms — the primary reminder path is local AlarmManager, the
+         only one that fires on time offline / without GMS / during an FCM
+         outage, and it must be exact (inexact alarms get deferred by minutes to
+         hours). USE_EXACT_ALARM (33+) is for apps whose core function is
+         alarms/reminders and needs no user grant; SCHEDULE_EXACT_ALARM covers
+         31/32 and is revocable, in which case the code falls back to inexact.
+         Play Console requires a declaration for USE_EXACT_ALARM. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Secretary">
+        <!-- 明文 HTTP 已关闭:服务器地址硬编码为 https://secretary-api.shuttlelab.org 且
+             不可编辑,不再需要 usesCleartextTraffic。
+             EN: cleartext HTTP is off — the server URL is hardcoded to HTTPS and
+             not user-editable, so usesCleartextTraffic is no longer needed. -->
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 服务端发的是 hybrid 消息(notification + data),后台/被杀时由系统直接
+             渲染,渠道取 android.notification.channel_id(服务端写死 reminders_v3)。
+             这条 metadata 是兜底:万一 channel_id 缺失或渠道尚未创建,FCM 会退到
+             fcm_fallback_notification_channel(IMPORTANCE_DEFAULT,无横幅)。
+             改这里必须同步 internal/im/android/android.go 的 ChannelID。
+             EN: the server sends hybrid messages; the system renders them in the
+             background using android.notification.channel_id. This metadata is
+             the fallback when that id is absent — otherwise FCM drops to its own
+             low-importance fallback channel. Keep in sync with the server. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="reminders_v3" />
+
+        <!-- FCM 收件:数据消息在任何状态都能唤醒(无 GMS 时收不到,由保活服务兜底) -->
+        <service
+            android:name=".push.MessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+
+
+        <!-- 本地闹钟到点:提醒的主通道,不依赖网络 -->
+        <receiver
+            android:name=".push.ReminderAlarmReceiver"
+            android:exported="false" />
+
+        <!-- 通知上的「完成」「稍后提醒」操作 -->
+        <receiver
+            android:name=".push.ReminderActionReceiver"
+            android:exported="false" />
+
+        <!-- 开机 / 升级后重挂闹钟 + 拉起保活服务 -->
+        <receiver
+            android:name=".push.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

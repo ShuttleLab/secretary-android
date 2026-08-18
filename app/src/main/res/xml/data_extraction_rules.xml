@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  备份/迁移规则:什么都不带走。
+
+  本 App 本地只有两类数据:设备 API key(等同于账号完整访问权)和无关紧要的偏好
+  (主题、语言)。任务与聊天全部实时取自服务端,没有任何值得备份的东西。
+  而 Android Auto Backup 默认会把整个 SharedPreferences 上传到用户的 Google 云端
+  硬盘,并在换机时自动还原 —— 那等于把设备 key 复制到了云上和另一台机器,新机开机
+  即为已登录状态,服务端的设备列表里却顶着旧设备的名字。
+
+  allowBackup="false" 关掉云备份;Android 12+ 的设备到设备直传由这份规则关掉,
+  两者缺一不可。
+
+  EN: back up nothing. The only local data is the device API key (full account
+  access) and trivial preferences; tasks and chat always come from the server.
+  Android Auto Backup would otherwise ship the whole SharedPreferences file to
+  the user's Google Drive and restore it onto a new phone, which copies the
+  credential off-device and leaves the new handset silently logged in under the
+  old device's name. allowBackup="false" covers cloud backup; this file covers
+  Android 12+ device-to-device transfer. Both are needed.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="." />
+        <exclude domain="file" path="." />
+        <exclude domain="database" path="." />
+    </device-transfer>
+</data-extraction-rules>

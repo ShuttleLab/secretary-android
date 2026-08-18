@@ -1,0 +1,29 @@
+.claude/
+
+# Build output
+/build
+/app/build
+.gradle
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing material — never commit
+*.jks
+*.keystore
+*.jks.b64
+key.properties
+
+# Google service config is injected by CI from a repo secret; never commit it
+# (it contains the FCM sender ID + API keys). .gitignore 规则见 AGENTS.md。
+google-services.json
+
+# Secrets
+*.env
+*.md
+
+# 本地 AI 助手工具产物,不入库
+.reasonix/
+reasonix.toml
+.kotlin/
