@@ -30,6 +30,10 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # 覆盖 v3 默认包列表，避免请求已下架的 tools。
+          # EN: Override v3 defaults to skip the unavailable legacy tools package.
+          packages: 'platform-tools platforms;android-36 build-tools;35.0.0'
 
       - name: Install TinyASR build tools
         run: |
