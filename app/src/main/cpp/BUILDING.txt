@@ -1,0 +1,19 @@
+Android 语音输入构建 / Building Android dictation
+
+在 macOS 或 Linux 安装 Git、Rust 1.94.1 和 NDK r28c。CI 使用相同版本。
+EN: Install Git, Rust 1.94.1 and NDK r28c on macOS or Linux, matching CI.
+
+  sdkmanager "ndk;28.2.13676358"
+  rustup toolchain install 1.94.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+  RUSTUP_TOOLCHAIN=1.94.1 ./gradlew assembleDebug
+
+首次打包由 build.sh 从 GitHub 拉取固定版本的 TinyASR 源码到 app/build/voice。
+清理构建目录后需要重新拉取。源码和协议见 app/src/main/assets/licenses/voice.txt。
+EN: On first package build (and after clean), build.sh fetches the pinned TinyASR source
+from GitHub into app/build/voice. See app/src/main/assets/licenses/voice.txt for licensing.
+
+模型不打入 APK。切换模型版本时，请一起更新 VoiceModels.kt 的下载地址、目录、
+文件长度和解压后的 SHA-256，验证两种语言的流式结果，并同步协议和测试。
+EN: Models stay outside the APK. Update both URLs, storage directory, file sizes and
+uncompressed SHA-256 values in VoiceModels.kt together. Verify streaming for both languages
+and update licenses and tests when changing model versions.

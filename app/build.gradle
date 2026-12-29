@@ -9,6 +9,7 @@ plugins {
 android {
     namespace 'org.shuttlelab.secretary'
     compileSdk 36
+    ndkVersion '28.2.13676358'
 
     // 版本号由 CI 从 git tag 注入（见 .github/workflows/release.yml）；
     // 本地 / debug 构建没有这两个环境变量时，回退到占位版本，保证能编译
@@ -93,4 +94,17 @@ dependencies {
     // framework (cron weekday parsing, time conversion, dedup keys) — the parts
     // most easily got wrong and least likely to be caught by hand on a device.
     testImplementation 'junit:junit:4.13.2'
+}
+
+// 只在打包时构建原生库，JVM 测试无需 NDK。模型由客户端按需下载。
+// EN: Build native code for packaging only. JVM tests need no NDK and models stay outside the APK.
+def voiceLibs = layout.buildDirectory.dir('voice/jniLibs')
+def buildVoice = tasks.register('buildVoice', Exec) {
+    inputs.dir('src/main/cpp')
+    outputs.dir(voiceLibs)
+    commandLine 'bash', 'src/main/cpp/build.sh', android.sdkDirectory, layout.buildDirectory.get().asFile
+}
+android.sourceSets.main.jniLibs.srcDir(voiceLibs)
+tasks.configureEach {
+    if (name.startsWith('merge') && name.endsWith('JniLibFolders')) dependsOn(buildVoice)
 }

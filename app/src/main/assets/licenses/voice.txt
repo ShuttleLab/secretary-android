@@ -1,0 +1,10 @@
+TinyASR (library and language models) — GPL-3.0-or-later, with app store exception
+https://github.com/dkaraush/tinyasr/tree/8bdecc4d2bdd3eb53f3c7961372f8b102ea86dd0
+See tinyasr-GPL-3.0.txt and tinyasr-exception.txt.
+Training data includes ESPnet YODAS v3 (CC BY 3.0)
+https://huggingface.co/datasets/espnet/yodas3
+https://creativecommons.org/licenses/by/3.0/
+
+Silero VAD — MIT
+https://github.com/snakers4/silero-vad
+See silero-vad.txt.

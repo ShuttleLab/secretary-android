@@ -46,25 +46,28 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import org.shuttlelab.secretary.data.Lang
 import org.shuttlelab.secretary.data.MessageDto
 import org.shuttlelab.secretary.data.Times
+import org.shuttlelab.secretary.voice.appendDictation
 
 /**
  * 聊天页:默认显示最近 20 条(最新在底部),滑到顶部自动加载更早的历史。
- * 任务通过自然语言让助手创建,输入框右侧就是发送按钮。
+ * 任务通过自然语言让助手创建,输入框右侧提供听写和发送按钮。
  *
  * EN: chat screen — newest 20 messages by default (newest at the bottom);
  * scrolling to the top loads older history. Tasks are created by the assistant
- * from natural language, so the only input control is the send button.
+ * from natural language, so dictation edits the draft and sending stays explicit.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(vm: SecretaryViewModel = viewModel()) {
-    var input by rememberSaveable { mutableStateOf("") }
+    var input by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
     val haptics = rememberHaptics(vm)
 
     LaunchedEffect(Unit) { vm.refreshMessages() }
@@ -80,6 +83,12 @@ fun ChatScreen(vm: SecretaryViewModel = viewModel()) {
         )
         return
     }
+
+    fun withDictation(text: String): TextFieldValue {
+        val combined = appendDictation(input.text, text)
+        return TextFieldValue(combined, TextRange(combined.length))
+    }
+    val voice = rememberVoiceInput(vm) { input = withDictation(it) }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         // 离线横幅。与待办页同一套规则:必须**同时**说明"这是缓存"和"最后同步于何时" —— 少了时间戳
@@ -176,7 +185,12 @@ fun ChatScreen(vm: SecretaryViewModel = viewModel()) {
             // so it returns after clearing the chat — where the user faces the same blankness.
             if (vm.messages.isEmpty() && !vm.chatBusy && !vm.messagesOffline) {
                 item(key = "empty-chat") {
-                    ChatEmptyState(onPick = haptics.let { h -> { t: String -> h.confirm(); vm.sendChat(t) } })
+                    ChatEmptyState(onPick = { text ->
+                        if (!voice.active) {
+                            haptics.confirm()
+                            vm.sendChat(text)
+                        }
+                    })
                 }
             }
             items(vm.messages.asReversed(), key = { it.id }) { m ->
@@ -254,17 +268,16 @@ fun ChatScreen(vm: SecretaryViewModel = viewModel()) {
                 }
         }
 
-        // 输入栏:圆角输入框 + 实心圆形发送键。发送键只在有内容时可用,免得点了没反应。
-        // EN: rounded field plus a filled circular send key, enabled only when
-        // there is something to send so a tap never silently does nothing.
+        VoiceStatus(voice)
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
+                value = if (voice.active) withDictation(voice.preview) else input,
+                readOnly = voice.active,
+                onValueChange = { if (!voice.active) input = it },
                 // 离线时禁用而不是排队:一条消息的价值在于**当时**得到回应,几小时后自动发出去
                 // 只会换来一个用户已经不在等的答案。占位符直接说明原因,而不是留一个点了没反应的框。
                 // EN: disabled offline rather than queued — a message's value is a reply AT THE
@@ -286,15 +299,16 @@ fun ChatScreen(vm: SecretaryViewModel = viewModel()) {
                     unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                 ),
             )
+            VoiceButton(voice, haptics)
             FilledIconButton(
                 onClick = {
-                    if (input.isNotBlank()) {
+                    if (input.text.isNotBlank() && !voice.active) {
                         haptics.confirm()
-                        vm.sendChat(input)
-                        input = ""
+                        vm.sendChat(input.text)
+                        input = TextFieldValue()
                     }
                 },
-                enabled = input.isNotBlank() && !vm.chatBusy && !vm.messagesOffline,
+                enabled = input.text.isNotBlank() && !voice.active && !vm.chatBusy && !vm.messagesOffline,
                 modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
             ) {
                 Icon(Icons.AutoMirrored.Filled.Send, contentDescription = Lang.t("Send", "发送"))

@@ -31,6 +31,12 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Install TinyASR build tools
+        run: |
+          sdkmanager "ndk;28.2.13676358"
+          rustup toolchain install 1.94.1 --profile minimal --target aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android,i686-linux-android
+          echo "RUSTUP_TOOLCHAIN=1.94.1" >> "$GITHUB_ENV"
+
       # 没有 google-services.json 编译直接失败;从仓库 secret 注入(debug 构建也要)
       - name: Inject google-services.json
         env:
